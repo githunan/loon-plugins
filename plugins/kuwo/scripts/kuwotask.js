@@ -25,7 +25,7 @@ hostname = *.kuwo.cn，360.com
 
 const $ = new Env("酷我音乐");
 const ARGS = (() => {
-    let args = { phone: "", ocr: "", notify: "1", exchange: "1" };
+    let args = { phone: "", ocr: "", notify: "1", exchange: "1", luxury: "0" };
     let input = null;
 
     if (typeof $argument !== "undefined") {
@@ -42,6 +42,7 @@ const ARGS = (() => {
             args.ocr = input[1] || "";
             args.notify = input[2] !== undefined ? input[2] : "1";
             args.exchange = input[3] !== undefined ? input[3] : "1";
+            args.luxury = input[4] !== undefined ? input[4] : "0";
         } else {
             args.phone = input.phone || input.sj || "";
             args.ocr = input.ocr || "";
@@ -51,11 +52,15 @@ const ARGS = (() => {
             if (input.exchange !== undefined) {
                 args.exchange = (input.exchange === true || input.exchange === "true" || input.exchange === "1" || input.exchange === 1) ? "1" : "0";
             }
+            if (input.luxury !== undefined) {
+                args.luxury = (input.luxury === true || input.luxury === "true" || input.luxury === "1" || input.luxury === 1) ? "1" : "0";
+            }
         }
         args.phone = String(args.phone || "");
         args.ocr = String(args.ocr || "");
         args.notify = String(args.notify || "1");
         args.exchange = (args.exchange === true || args.exchange === "true" || args.exchange === "1" || args.exchange === 1) ? "1" : "0";
+        args.luxury = (args.luxury === true || args.luxury === "true" || args.luxury === "1" || args.luxury === 1) ? "1" : "0";
         return args;
     }
 
@@ -70,6 +75,7 @@ const ARGS = (() => {
             args.notify = (args.notify === "true" || args.notify === "1") ? "1" : "0";
         }
         args.exchange = (args.exchange === "true" || args.exchange === "1") ? "1" : "0";
+        args.luxury = (args.luxury === "true" || args.luxury === "1") ? "1" : "0";
     } else if (str.includes(",")) {
         let arr = str.split(",");
         args.phone = arr[0].trim();
@@ -79,6 +85,9 @@ const ARGS = (() => {
         }
         if (arr[3] !== undefined) {
             args.exchange = (arr[3].trim() === "true" || arr[3].trim() === "1") ? "1" : "0";
+        }
+        if (arr[4] !== undefined) {
+            args.luxury = (arr[4].trim() === "true" || arr[4].trim() === "1") ? "1" : "0";
         }
     } else {
         args.phone = str;
@@ -103,7 +112,9 @@ function maskSensitiveInfo(str, type = 'phone') {
 
 // 业务常量配置（必须在使用前定义）
 const BUSINESS_CONSTANTS = {
-    MIN_SCORE_FOR_CONVERT: 150000,  // 最低兑换积分阈值
+    MIN_SCORE_FOR_CONVERT: 50000,  // 7天超级会员所需积分
+    MIN_SCORE_FOR_LUXURY: 150000,  // 31天豪华VIP所需积分
+    EXCHANGE_JITTER_MS: 180000,     // 定时兑换随机等待上限
     SURPRISE_MAX_RUN_COUNT: 6,      // 惊喜任务最大执行次数
     VIDEO_TASK_COUNT: 5,            // 视频任务执行次数
     LOTTERY_VIDEO_COUNT: 3,         // 视频抽奖次数
@@ -115,6 +126,7 @@ console.log(`手机号: ${maskSensitiveInfo(ARGS.phone, 'phone')}`);
 console.log(`OCR 密钥: ${maskSensitiveInfo(ARGS.ocr, 'key')}`);
 console.log(`每次通知: ${ARGS.notify === "1" ? "开启" : "关闭(仅汇总)"}`);
 console.log(`兑换会员: ${ARGS.exchange === "1" ? "开启" : "关闭"}`);
+console.log(`会员档位: ${ARGS.luxury === "1" ? "31天豪华VIP" : "7天超级会员"}`);
 
 // 判断是否为最后一次运行（用于汇总通知）
 const isLastRun = (() => {
@@ -149,6 +161,7 @@ const CONFIG = {
     OCR: ARGS.ocr || "",
     NOTIFY: ARGS.notify || "1",
     EXCHANGE: ARGS.exchange === "1" ? "1" : "0",
+    LUXURY: ARGS.luxury === "1" ? "1" : "0",
     KEY: "cookie_kuwo_v2"
 };
 
@@ -548,7 +561,13 @@ async function executeTasks(ID, displayName, dailyStats) {
 
     await VipExtime(ID);
     try {
-        if ($.asset && $.asset.data && $.asset.data.remainScore >= BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT) {
+        const convertThreshold = CONFIG.LUXURY === "1" ? BUSINESS_CONSTANTS.MIN_SCORE_FOR_LUXURY : BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT;
+        if (CONFIG.EXCHANGE === "1" && $.asset && $.asset.data && $.asset.data.remainScore >= convertThreshold) {
+            if (typeof $request === "undefined") {
+                const delay = Math.floor(Math.random() * BUSINESS_CONSTANTS.EXCHANGE_JITTER_MS);
+                $.log(`会员兑换: 随机等待 ${(delay / 1000).toFixed(1)} 秒`);
+                await sleep(delay);
+            }
             const convertSuccess = await Convert(ID);
             if (convertSuccess) taskSuccessCount++;
         }
@@ -906,7 +925,13 @@ async function Convert(ID) {
         $.log("会员兑换: 已关闭");
         return success;
     }
-    const url = `https://integralapi.kuwo.cn/api/v1/online/sign/getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=13&exchangeType=vip`;
+    let url = CONFIG.LUXURY === "1"
+        ? `getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=13&exchangeType=vip`
+        : `getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip`;
+    url = url
+        .replace(/\$\{loginUid\}/g, uid)
+        .replace(/\$\{loginSid\}/g, sid);
+    if (!url.startsWith("http")) url = `https://integralapi.kuwo.cn/api/v1/online/sign/${url}`;
     await $.http.get({ url, headers: kw_headers }).then(resp => {
         try {
             $.log("🟡正在执行会员兑换任务...");

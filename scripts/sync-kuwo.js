@@ -2,7 +2,7 @@
 const fs = require('fs');
 
 const TASK_URL = 'https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/kuwo/scripts/kuwotask.js';
-const FALLBACK_QUERY = 'getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip';
+const FALLBACK_QUERY = 'https://integralapi.kuwo.cn/api/v1/online/sign/getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip';
 
 function read(file) {
   return fs.readFileSync(file, 'utf8');
@@ -26,12 +26,12 @@ function isExchangeSource(text) {
   return text.length > 5000
     && text.includes('酷我音乐')
     && text.includes('async function Convert')
-    && /getExchangeAward\?[^`'"]*exchangeType=(vip|svip)/.test(text)
+    && /getExchangeAward\?[^`'"]*exchangeType=(?:vip|svip)/.test(text)
     && !looksLikeErrorPage(text);
 }
 
 function exchangeQuery(text) {
-  const match = text.match(/getExchangeAward\?[^`'"]*exchangeType=(vip|svip)[^`'"]*/);
+  const match = text.match(/getExchangeAward\?[^`'"]*exchangeType=(?:vip|svip)[^`'"]*/);
   if (!match) return null;
   return match[0]
     .replace(/\$\{loginUid\}/g, '${uid}')
@@ -118,12 +118,12 @@ function enableExchangeSwitch(text) {
 }
 
 function convertFunction(query) {
-  const queryMatch = query.match(/quotaId=(\d+)&exchangeType=(vip|svip)/);
-  const quotaId = queryMatch ? queryMatch[1] : '161';
-  const exchangeType = queryMatch ? queryMatch[2] : 'svip';
-  const targetQuery = query.includes('?')
-    ? `https://integralapi.kuwo.cn/api/v1/online/sign/${query.slice(0, query.indexOf('?'))}?${query.slice(query.indexOf('?') + 1)}`
-    : `https://integralapi.kuwo.cn/api/v1/online/sign/${query}`;
+  const weekly = query
+    .replace(/([?&])quotaId=[^&]*/, '$1quotaId=161')
+    .replace(/([?&])exchangeType=[^&]*/, '$1exchangeType=svip');
+  const luxury = query
+    .replace(/([?&])quotaId=[^&]*/, '$1quotaId=13')
+    .replace(/([?&])exchangeType=[^&]*/, '$1exchangeType=vip');
   return `async function Convert(ID) {
     const [uid, sid] = ID.split('@');
     let success = false;
@@ -131,14 +131,13 @@ function convertFunction(query) {
         $.log("会员兑换: 已关闭");
         return success;
     }
-    const exchange = CONFIG.LUXURY === "1"
-        ? "quotaId=13&exchangeType=vip"
-        : "${`quotaId=${quotaId}&exchangeType=${exchangeType}`}";
-    const url = \`${targetQuery}\`
+    let url = CONFIG.LUXURY === "1"
+        ? \`${luxury}\`
+        : \`${weekly}\`;
+    url = url
         .replace(/\\$\\{loginUid\\}/g, uid)
-        .replace(/\\$\\{loginSid\\}/g, sid)
-        .replace(/quotaId=\\d+/, "quotaId=" + exchange.split("&")[0].split("=")[1])
-        .replace(/exchangeType=(?:vip|svip)/, exchange.split("&")[1]);
+        .replace(/\\$\\{loginSid\\}/g, sid);
+    if (!url.startsWith("http")) url = \`https://integralapi.kuwo.cn/api/v1/online/sign/\${url}\`;
     await $.http.get({ url, headers: kw_headers }).then(resp => {
         try {
             $.log("🟡正在执行会员兑换任务...");
@@ -235,7 +234,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13&exchangeType=vip') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('会员兑换: 已关闭')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }

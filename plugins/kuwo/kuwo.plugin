@@ -1,5 +1,5 @@
-#!name=酷我音乐签到(多金币测试)
-#!desc=多金币实验版：在主任务后尝试独立广告金币任务；可兑换7天超级会员或31天豪华VIP。打开 https://360.com/kuwo 完成网页登录。
+#!name=酷我音乐签到
+#!desc=酷我音乐自动签到、领金币、抽奖。可兑换7天超级会员或31天豪华VIP。打开 https://360.com/kuwo 完成网页登录。
 #!author=mcdasheng688 / General74110 / bb / mirrored by githunan
 #!homepage=https://github.com/githunan/loon-plugins
 #!icon=https://raw.githubusercontent.com/deezertidal/private/main/icons/kuwosvip.png
@@ -13,9 +13,9 @@ exchange = switch,true,tag=兑换会员,desc=关闭后只签到领金币，不�
 luxury = switch,false,tag=豪华VIP月卡,desc=关闭兑换7天超级会员(5万积分)，开启兑换31天豪华VIP(15万积分)
 
 [Script]
-cron "1 0,7-23 * * *" script-path=https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/kuwo/scripts/kuwotask-multigold.js, timeout=300, tag=酷我音乐签到(多金币测试), argument=[{phone},{ocr},{notify},{exchange},{luxury}]
+cron "1 0,7-23 * * *" script-path=https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/kuwo/scripts/kuwotask.js, timeout=300, tag=酷我音乐签到, argument=[{phone},{ocr},{notify},{exchange},{luxury}]
 
-http-request ^https?:\/\/360\.com\/kuwo script-path=https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/kuwo/scripts/kuwotask-multigold.js, requires-body=true, timeout=60, tag=酷我助手面板(多金币测试), argument=[{phone},{ocr},{notify},{exchange},{luxury}]
+http-request ^https?:\/\/360\.com\/kuwo script-path=https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/kuwo/scripts/kuwotask.js, requires-body=true, timeout=60, tag=酷我助手面板, argument=[{phone},{ocr},{notify},{exchange},{luxury}]
 
 [MITM]
 hostname = 360.com
