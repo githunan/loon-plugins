@@ -117,6 +117,148 @@ function enableExchangeSwitch(text) {
   return next;
 }
 
+const dynamicTaskSource = `
+async function getTaskList(ID) {
+    if (taskListCache) return taskListCache;
+    const [uid, sid] = ID.split('@');
+    try {
+        const resp = await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers });
+        const body = JSON.parse(resp.body);
+        taskListCache = body.code === 200 && body.data && Array.isArray(body.data.dataList) ? body.data.dataList : [];
+    } catch (e) {
+        taskListCache = [];
+    }
+    return taskListCache;
+}
+
+async function getTaskByType(ID, taskType) {
+    const tasks = await getTaskList(ID);
+    return tasks.find(x => x && x.taskType === taskType) || null;
+}
+
+async function novel(ID) {
+    const task = await getTaskByType(ID, 'novel');
+    return await doTask(ID, 'everydaymusic/doListen', \`from=novel&goldNum=\${task && task.goldNum || 18}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '每日小说');
+}
+
+async function mobile(ID) {
+    const task = await getTaskByType(ID, 'mobile');
+    return await doTask(ID, 'everydaymusic/doListen', \`from=mobile&goldNum=\${task && task.goldNum || 18}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '每日听歌');
+}
+
+async function collect(ID) {
+    const task = await getTaskByType(ID, 'collect');
+    return await doTask(ID, 'everydaymusic/doListen', \`from=collect&goldNum=\${task && task.goldNum || 18}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '每日收藏');
+}
+
+async function video(ID) {
+    const task = await getTaskByType(ID, 'videoadver');
+    return await doTask(ID, 'everydaymusic/doListen', \`from=videoadver&goldNum=\${task && task.goldNum || 58}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '创意视频');
+}
+
+async function sign(ID) {
+    const task = await getTaskByType(ID, 'clock');
+    return await doTask(ID, 'everydaymusic/doListen', \`from=sign&extraGoldNum=\${task && task.extraGoldNum || 110}\`, '每日签到');
+}
+`;
+
+function addDynamicTaskList(text) {
+  let next = once(
+    text,
+    'let surpriseState = new Map();',
+    'let surpriseState = new Map();\nlet taskListCache = null;'
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    '// 任务执行函数，返回是否成功\nconst doTask = async (ID, path, q, name) => {',
+    `// 任务执行函数，返回是否成功
+${dynamicTaskSource}
+const doTask = async (ID, path, q, name) => {`
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    "async function novel(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=novel&goldNum=18', '每日小说'); }\nasync function mobile(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=mobile&goldNum=18', '每日听歌'); }\nasync function collect(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=collect&goldNum=18', '每日收藏'); }\nasync function video(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=videoadver&goldNum=58', '创意视频'); }\nasync function sign(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=sign&extraGoldNum=110', '每日签到'); }\n",
+    ''
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=59`, headers: kw_headers })',
+    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${task && task.goldNum || 59}`, headers: kw_headers })'
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    `async function Listen(ID) {
+    const [uid, sid] = ID.split('@');
+    let list = [];
+    let successCount = 0;
+
+    await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers }).then(resp => {
+        try {
+            const o = JSON.parse(resp.body);
+            if (o.code === 200) {
+                const t = o.data.dataList.find(x => x.taskType === "listen");
+                if (t && t.listenList) {
+                    list = t.listenList.filter(x => x.timetraStatus != "0").map(x => ({ gold: x.goldNum, time: x.time, unit: x.unit }));
+                }
+            }
+        } catch (e) {
+            $.log(\`    > 听歌列表解析失败: \${e.message}\`);
+        }
+    }).catch(err => {
+        $.log(\`    > 听歌列表请求失败: \${err.message}\`);
+    });
+
+    for (let t of list) {
+        await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=\${uid}&loginSid=\${sid}&from=listen&goldNum=\${t.gold}&listenTime=\${t.time}&unit=\${t.unit}\`, headers: kw_headers }).then(resp => {`,
+    `async function Listen(ID) {
+    const [uid, sid] = ID.split('@');
+    let list = [];
+    let successCount = 0;
+
+    const task = await getTaskByType(ID, 'listen');
+    if (task && task.listenList) {
+        list = task.listenList
+            .filter(x => x.timetraStatus != "0")
+            .map(x => ({ gold: x.goldNum, extra: x.extraGoldNum || 0, time: x.time, unit: x.unit }));
+    }
+
+    for (let t of list) {
+        await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=\${uid}&loginSid=\${sid}&from=listen&goldNum=\${t.gold}&extraGoldNum=\${t.extra}&listenTime=\${t.time}&unit=\${t.unit}\`, headers: kw_headers }).then(resp => {`
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    `    for (let i = 0; i < BUSINESS_CONSTANTS.VIDEO_TASK_COUNT; i++) {
+        if (await video(ID)) taskSuccessCount++;
+        if (i % 2 == 0) await sleep(500);
+    }`,
+    `    const videoTask = await getTaskByType(ID, "videoadver");
+    const videoCount = videoTask
+        ? Math.max(0, Number(videoTask.total || 0) - Number(videoTask.finishCount || 0))
+        : BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;
+    for (let i = 0; i < videoCount; i++) {
+        if (await video(ID)) taskSuccessCount++;
+        if (i % 2 == 0) await sleep(500);
+    }`
+  );
+  if (!next) return null;
+
+  return once(
+    next,
+    '    taskSuccessCount += await surprise(ID);',
+    '    taskSuccessCount += await surprise(ID);\n    taskListCache = null;'
+  );
+}
+
 function convertFunction(query) {
   const weekly = query
     .replace(/([?&])quotaId=[^&]*/, '$1quotaId=161')
@@ -195,7 +337,9 @@ function rewriteScript(upstreamText, query) {
   );
   const withSwitch = enableExchangeSwitch(rewritten);
   if (!withSwitch) return null;
-  return replaceConvert(withSwitch, query);
+  const withTaskList = addDynamicTaskList(withSwitch);
+  if (!withTaskList) return null;
+  return replaceConvert(withTaskList, query);
 }
 
 function argValue(name) {
@@ -234,7 +378,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('getTaskByType') || !next.includes('videoTask.total') || !next.includes('会员兑换: 已关闭')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }
