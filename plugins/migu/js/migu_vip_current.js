@@ -1,4 +1,4 @@
-//2026/12/16 ad-cleanup
+//2026/12/16 playback-safe
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
