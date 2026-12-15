@@ -11,8 +11,8 @@
 ^https?:\/\/[^\/]+\/ad\/(?:impress|click)(?:\?|$|\/) - reject
 
 [Script]
-http-response ^https?:\/\/ggx03\.miguvideo\.com\/request\/sdk(?:10|15)(?:\?|$|\/) script-path=https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/migu-clean/js/migu-clean.js, requires-body=true, timeout=60, tag=咪咕广告清理
-http-request ^https?:\/\/(play|play-pre|v|v[0-9]?-sc|vmesh|app-sc|vms-sc|display(-sc)?|common-sc|program-sc|d[0-9]-sc|fs-sc|fsdv-sc|mp-user|recommend-dy|chat|chat-wx|public-deliver[0-9]?|public-operbiz[0-9]?|public-img)\.miguvideo\.com\/.+ script-path=https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/migu-clean/js/migu-clean.js, requires-body=false, timeout=60, tag=咪咕请求净化
+http-response ^https?:\/\/ggx03\.miguvideo\.com\/request\/sdk(?:10|15)(?:\?|$|\/) script-path=https://raw.githubusercontent.com/githunan/loon-plugins/codex/migu-clean/plugins/migu-clean/js/migu-clean.js, requires-body=true, timeout=60, tag=咪咕广告清理
+http-request ^https?:\/\/(play|play-pre|v|v[0-9]?-sc|vmesh|app-sc|vms-sc|display(-sc)?|common-sc|program-sc|d[0-9]-sc|fs-sc|fsdv-sc|mp-user|recommend-dy|chat|chat-wx|public-deliver[0-9]?|public-operbiz[0-9]?|public-img)\.miguvideo\.com\/.+ script-path=https://raw.githubusercontent.com/githunan/loon-plugins/codex/migu-clean/plugins/migu-clean/js/migu-clean.js, requires-body=false, timeout=60, tag=咪咕请求净化
 
 [MITM]
 hostname = *.miguvideo.com, *.migu.cn
