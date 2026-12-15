@@ -31,7 +31,7 @@ let url = $request.url;
 if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.test(url)) {
   const body = {
     rc: 70200,
-    info_en: "fail",
+    info_en: "success",
     info_cn: "\u5e7f\u544a\u8bf7\u6c42\u6210\u529f",
     adtype: "redirect",
     mat: "content",
