@@ -1,4 +1,4 @@
-//2026/12/16 v4
+//2026/12/16 v5
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
@@ -19,6 +19,7 @@ const MIGU_UID = "2377a93d-03c8-447b-a82d-84687dd522ac";
 const LOGIN_DEVICE_ID = "95cf83d8-2e8e-4f43-bf96-0b0d61cbb37a";
 
 const FORCE_RATE = "4";
+const SPLASH_CID = "46951CCBDFAD608FBEEA0DAB2097D1CF";
 
 function setQ(u, k, v) {
   const re = new RegExp("([?&]" + k + "=)[^&]*", "i");
@@ -29,6 +30,9 @@ function setQ(u, k, v) {
 let url = $request.url;
 
 if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.test(url)) {
+  if (url.indexOf(SPLASH_CID) >= 0) {
+    $done({});
+  }
   const body = {
     rc: 70200,
     info_en: "success",
