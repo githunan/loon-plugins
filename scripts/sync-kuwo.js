@@ -117,48 +117,169 @@ function enableExchangeSwitch(text) {
   return next;
 }
 
+function applyReliabilityPatches(text) {
+  let next = text;
+  const dateFrom = 'new Date().toISOString().slice(0, 10)';
+  const dateTo = '`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`';
+  if (!next.includes(dateFrom)) return null;
+  next = next.split(dateFrom).join(dateTo);
+  next = once(next, 'let taskListCache = null;', 'let taskListCache = null;\nlet taskListFailed = false;');
+  if (!next) return null;
+
+  const start = next.indexOf('    try {\n        if ($.asset && $.asset.data && $.asset.data.remainScore >= BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT)');
+  const removeEnd = '\n    }\n    $.log(`  - 强制执行任务...`);';
+  const end = start < 0 ? -1 : next.indexOf(removeEnd, start);
+  if (start < 0 || end < 0) return null;
+  next = next.slice(0, start) + next.slice(end + '\n    }'.length);
+
+  next = once(
+    next,
+    '    taskSuccessCount += await surprise(ID);\n    taskListCache = null;',
+    '    taskSuccessCount += await surprise(ID);\n    const convertSuccess = await exchangeAfterTasks(ID);\n    if (convertSuccess) taskSuccessCount++;\n    taskListCache = null;\n    taskListFailed = false;'
+  );
+  if (!next) return null;
+  next = once(
+    next,
+    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${task && task.goldNum || 59}`, headers: kw_headers })',
+    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    if (taskListFailed) return false;\n    const reward = taskGold(task, 59);\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${reward.gold}`, headers: kw_headers })'
+  );
+  if (!next) return null;
+  next = once(
+    next,
+    `    const task = await getTaskByType(ID, 'listen');
+    if (task && task.listenList) {
+        list = task.listenList
+            .filter(x => x.timetraStatus != "0")
+            .map(x => ({ gold: x.goldNum, extra: x.extraGoldNum || 0, time: x.time, unit: x.unit }));
+    }`,
+    `    const task = await getTaskByType(ID, 'listen');
+    if (taskListFailed) return 0;
+    if (task && task.listenList) {
+        list = task.listenList
+            .filter(x => x.timetraStatus != "0")
+            .map(x => ({ gold: Number(x.goldNum) || 0, extra: Number(x.extraGoldNum) || 0, time: x.time, unit: x.unit }));
+    }`
+  );
+  if (!next) return null;
+  next = once(
+    next,
+    `async function Earning(ID) {
+    const [uid, sid] = ID.split('@');
+    let successCount = 0;
+    for (let id of [1, 2, 3]) {`,
+    `async function Earning(ID) {
+    const [uid, sid] = ID.split('@');
+    let successCount = 0;
+    const accumulationTask = await getTaskByType(ID, 'coinAccumulationTask');
+    if (taskListFailed) return 0;
+    const taskIds = accumulationTask && Array.isArray(accumulationTask.task)
+        ? accumulationTask.task.filter(x => x && Number(x.status) === 1).map(x => x.id)
+        : [1, 2, 3];
+    for (let id of taskIds) {`
+  );
+  if (!next) return null;
+  next = once(
+    next,
+    '    const videoTask = await getTaskByType(ID, "videoadver");\n    const videoCount = videoTask\n        ? Math.max(0, Number(videoTask.total || 0) - Number(videoTask.finishCount || 0))\n        : BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;',
+    '    const videoTask = await getTaskByType(ID, "videoadver");\n    let videoCount = BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;\n    if (videoTask) {\n        if (Array.isArray(videoTask.list)) {\n            videoCount = videoTask.list.filter(x => x && Number(x.status) === 0).length;\n        } else if (Number.isFinite(Number(videoTask.total))) {\n            videoCount = Math.max(0, Number(videoTask.total) - Number(videoTask.finishCount || 0));\n        } else {\n            videoCount = 0;\n        }\n    }'
+  );
+  if (!next) return null;
+
+  const exchangeHelper = `async function exchangeAfterTasks(ID) {
+    if (CONFIG.EXCHANGE !== "1") {
+        $.log("会员兑换: 已关闭");
+        return false;
+    }
+    const threshold = CONFIG.LUXURY === "1" ? BUSINESS_CONSTANTS.MIN_SCORE_FOR_LUXURY : BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT;
+    let convertSuccess = false;
+    if (typeof $request === "undefined") {
+        const delay = Math.floor(Math.random() * BUSINESS_CONSTANTS.EXCHANGE_JITTER_MS);
+        $.log(\`会员兑换: 随机等待 \${(delay / 1000).toFixed(1)} 秒\`);
+        await sleep(delay);
+    }
+    for (let attempt = 0; attempt < 3; attempt++) {
+        await getAsset(ID, true);
+        if (!$.asset || !$.asset.data || Number($.asset.data.remainScore || 0) < threshold) break;
+        convertSuccess = await Convert(ID);
+        if (convertSuccess) break;
+        if (attempt < 2) {
+            $.log(\`会员兑换: 第\${attempt + 1}次未成功，稍后重试\`);
+            await sleep(2000);
+        }
+    }
+    return convertSuccess;
+}
+
+`;
+  return once(next, 'async function getNickname(ID) {', exchangeHelper + 'async function getNickname(ID) {');
+}
+
 const dynamicTaskSource = `
 async function getTaskList(ID) {
     if (taskListCache) return taskListCache;
+    if (taskListFailed) return [];
     const [uid, sid] = ID.split('@');
     try {
         const resp = await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers });
         const body = JSON.parse(resp.body);
         taskListCache = body.code === 200 && body.data && Array.isArray(body.data.dataList) ? body.data.dataList : [];
+        taskListFailed = body.code !== 200 || !body.data || !Array.isArray(body.data.dataList);
     } catch (e) {
         taskListCache = [];
+        taskListFailed = true;
     }
     return taskListCache;
 }
 
 async function getTaskByType(ID, taskType) {
     const tasks = await getTaskList(ID);
-    return tasks.find(x => x && x.taskType === taskType) || null;
+    const matches = tasks.filter(x => x && x.taskType === taskType);
+    if (matches.length > 1) $.log(\`    > 任务列表存在 \${matches.length} 个 \${taskType}，仅处理第一条\`);
+    return matches[0] || null;
+}
+
+function taskGold(task, fallbackGold) {
+    const gold = Number(task && task.goldNum);
+    const extra = Number(task && task.extraGoldNum);
+    return {
+        gold: Number.isFinite(gold) && gold > 0 ? gold : fallbackGold,
+        extra: Number.isFinite(extra) && extra > 0 ? extra : 0
+    };
 }
 
 async function novel(ID) {
     const task = await getTaskByType(ID, 'novel');
-    return await doTask(ID, 'everydaymusic/doListen', \`from=novel&goldNum=\${task && task.goldNum || 18}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '每日小说');
+    if (taskListFailed) return false;
+    const reward = taskGold(task, 18);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=novel&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日小说');
 }
 
 async function mobile(ID) {
     const task = await getTaskByType(ID, 'mobile');
-    return await doTask(ID, 'everydaymusic/doListen', \`from=mobile&goldNum=\${task && task.goldNum || 18}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '每日听歌');
+    if (taskListFailed) return false;
+    const reward = taskGold(task, 18);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=mobile&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日听歌');
 }
 
 async function collect(ID) {
     const task = await getTaskByType(ID, 'collect');
-    return await doTask(ID, 'everydaymusic/doListen', \`from=collect&goldNum=\${task && task.goldNum || 18}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '每日收藏');
+    if (taskListFailed) return false;
+    const reward = taskGold(task, 18);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=collect&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日收藏');
 }
 
 async function video(ID) {
     const task = await getTaskByType(ID, 'videoadver');
-    return await doTask(ID, 'everydaymusic/doListen', \`from=videoadver&goldNum=\${task && task.goldNum || 58}&extraGoldNum=\${task && task.extraGoldNum || 0}\`, '创意视频');
+    if (taskListFailed) return false;
+    const reward = taskGold(task, 58);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=videoadver&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '创意视频');
 }
 
 async function sign(ID) {
     const task = await getTaskByType(ID, 'clock');
-    return await doTask(ID, 'everydaymusic/doListen', \`from=sign&extraGoldNum=\${task && task.extraGoldNum || 110}\`, '每日签到');
+    if (taskListFailed) return false;
+    const reward = taskGold(task, 110);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=sign&extraGoldNum=\${reward.extra || 110}\`, '每日签到');
 }
 `;
 
@@ -318,16 +439,105 @@ function convertFunction(query) {
 `;
 }
 
+function applyResultPatches(text) {
+  const steps = [
+    [
+      `                const d = o.data.description;
+                if (d === "成功" || d === "今天已完成任务") {
+                    success = true;
+                    $.log(\`    > \${name}: \${d}\`);
+                }`,
+      `                const d = o.data.description;
+                const obtained = Number(o.data.obtain || 0);
+                if (d === "成功" || d === "今天已完成任务" || obtained > 0) {
+                    success = true;
+                    $.log(\`    > \${name}: \${d || \`获得\${obtained}金币\`}\`);
+                }`,
+    ],
+    [
+      `            if (o.code === 200) {
+                success = true;
+                notifyMsg.push(\`⏰打卡: \${o.data.description}\`);`,
+      `            if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                success = true;
+                notifyMsg.push(\`⏰打卡: \${o.data.description}\`);`,
+    ],
+    [
+      `                if (o.code === 200) {
+                    successCount++;
+                    $.log(\`    > 听歌(\${t.time}): \${o.data.description}\`);`,
+      `                if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                    successCount++;
+                    $.log(\`    > 听歌(\${t.time}): \${o.data.description}\`);`,
+    ],
+    [
+      `                if (o.code === 200 && o.data.obtain !== 0) {`,
+      `                if (o.code === 200 && Number(o.data && o.data.obtain || 0) > 0) {`,
+    ],
+    [
+      `            if (o.code === 200) {
+                success = true;
+                $.log(\`    > 免费抽奖: \${o.data.loterryname || 'OK'}\`);`,
+      `            if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                success = true;
+                $.log(\`    > 免费抽奖: \${o.data.loterryname || 'OK'}\`);`,
+    ],
+    [
+      `            if (o.code === 200) {
+                success = true;
+                $.log(\`    > 视频抽奖: \${o.data.loterryname || 'OK'}\`);`,
+      `            if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                success = true;
+                $.log(\`    > 视频抽奖: \${o.data.loterryname || 'OK'}\`);`,
+    ],
+    [
+      `            if (o.code === 200 && o.success) {
+                successCount++;
+                st.runCount++;`,
+      `            if (o.code === 200 && o.success && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                successCount++;
+                st.runCount++;`,
+    ],
+    [
+      `                if (JSON.parse(r.body).code === 200) {
+                    successCount++;
+                    $.log(\`    > 新宝箱(\${t}): 成功\`);`,
+      `                const o = JSON.parse(r.body);
+                if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                    successCount++;
+                    $.log(\`    > 新宝箱(\${t}): 成功\`);`,
+    ],
+    [
+      `                if (JSON.parse(r.body).code === 200) {
+                    successCount++;
+                    $.log(\`    > 补宝箱(\${t}): 成功\`);`,
+      `                const o = JSON.parse(r.body);
+                if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
+                    successCount++;
+                    $.log(\`    > 补宝箱(\${t}): 成功\`);`,
+    ],
+    [
+      `                    if (o.code === 200) {
+                        success = true;`,
+      `                    if (o.code === 200 && Number(o.data && o.data.obtain || d.data.goldNum || 0) > 0) {
+                        success = true;`,
+    ],
+  ];
+  let next = text;
+  for (const [from, to] of steps) {
+    next = once(next, from, to);
+    if (!next) return null;
+  }
+  return next;
+}
+
 function replaceConvert(text, query) {
   const start = text.search(/async function Convert\s*\(/);
   if (start < 0) return null;
   const next = text.slice(start + 1).search(/\n(?:async )?function /);
   if (next < 0) return null;
   const end = start + 1 + next;
-  const converted = text.slice(0, start) + convertFunction(query) + text.slice(end);
-  const thresholdFrom = 'if ($.asset && $.asset.data && $.asset.data.remainScore >= BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT) {\n            const convertSuccess = await Convert(ID);';
-  const thresholdTo = 'const convertThreshold = CONFIG.LUXURY === "1" ? BUSINESS_CONSTANTS.MIN_SCORE_FOR_LUXURY : BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT;\n        if (CONFIG.EXCHANGE === "1" && $.asset && $.asset.data && $.asset.data.remainScore >= convertThreshold) {\n            if (typeof $request === "undefined") {\n                const delay = Math.floor(Math.random() * BUSINESS_CONSTANTS.EXCHANGE_JITTER_MS);\n                $.log(`会员兑换: 随机等待 ${(delay / 1000).toFixed(1)} 秒`);\n                await sleep(delay);\n            }\n            const convertSuccess = await Convert(ID);';
-  return once(converted, thresholdFrom, thresholdTo);
+  return text.slice(0, start) + convertFunction(query) + text.slice(end);
 }
 
 function rewriteScript(upstreamText, query) {
@@ -339,7 +549,11 @@ function rewriteScript(upstreamText, query) {
   if (!withSwitch) return null;
   const withTaskList = addDynamicTaskList(withSwitch);
   if (!withTaskList) return null;
-  return replaceConvert(withTaskList, query);
+  const withReliability = applyReliabilityPatches(withTaskList);
+  if (!withReliability) return null;
+  const withResults = applyResultPatches(withReliability);
+  if (!withResults) return null;
+  return replaceConvert(withResults, query);
 }
 
 function argValue(name) {
@@ -378,7 +592,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('getTaskByType') || !next.includes('videoTask.total') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('getTaskByType') || !next.includes('taskListFailed') || !next.includes('videoTask.total') || !next.includes('videoTask.list') || !next.includes('obtained') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }
