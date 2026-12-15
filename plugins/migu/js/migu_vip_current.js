@@ -1,4 +1,4 @@
-//2026/12/16 original-header-plus-playurl
+//2026/12/16 ad-cleanup
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
@@ -27,6 +27,29 @@ function setQ(u, k, v) {
 }
 
 let url = $request.url;
+
+if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.test(url)) {
+  const body = {
+    rc: 70200,
+    info_en: "success",
+    info_cn: "\u5e7f\u544a\u8bf7\u6c42\u6210\u529f",
+    adtype: "redirect",
+    mat: "content",
+    ma: "",
+    ma_enc: "base64",
+    dur: 0,
+    close_icon: "",
+    sessionid: "",
+    platform_id: "",
+    package_name: "",
+    need_send: "",
+    generalparams: { time: "0", flip_time: "0" },
+    batch_cnt: 0,
+    batch_ma: []
+  };
+  $done({ status: 200, headers: $response.headers, body: JSON.stringify(body) });
+}
+
 if (/play(-pre)?\.miguvideo\.com\/playurl\//.test(url)) {
   url = setQ(url, "rateType", FORCE_RATE);
   url = setQ(url, "4kDifinition", "true");
