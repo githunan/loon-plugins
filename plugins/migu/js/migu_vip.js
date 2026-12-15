@@ -27,6 +27,28 @@ function setQ(u, k, v) {
 }
 
 let url = $request.url;
+
+if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.test(url)) {
+  const body = {
+    rc: 70204,
+    info_en: "fail",
+    info_cn: "\u5e7f\u544a\u8bf7\u6c42\u5931\u8d25",
+    adtype: "redirect",
+    mat: "content",
+    ma: "",
+    ma_enc: "base64",
+    dur: 0,
+    close_icon: "",
+    sessionid: "",
+    platform_id: "",
+    package_name: "",
+    need_send: "",
+    generalparams: { time: "0", flip_time: "0" },
+    batch_cnt: 0,
+    batch_ma: []
+  };
+  $done({ status: 200, headers: $response.headers, body: JSON.stringify(body) });
+}
 if (/play(-pre)?\.miguvideo\.com\/playurl\//.test(url)) {
   url = setQ(url, "rateType", FORCE_RATE);
   url = setQ(url, "4kDifinition", "true");
