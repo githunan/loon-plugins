@@ -611,8 +611,10 @@ async function executeTasks(ID, displayName, dailyStats) {
     }
 
     taskSuccessCount += await surprise(ID);
-    const convertSuccess = await exchangeAfterTasks(ID);
-    if (convertSuccess) taskSuccessCount++;
+    if (typeof $request === "undefined") {
+        const convertSuccess = await exchangeAfterTasks(ID);
+        if (convertSuccess) taskSuccessCount++;
+    }
     taskListCache = null;
     taskListFailed = false;
 
@@ -642,10 +644,14 @@ async function exchangeAfterTasks(ID) {
     }
     const threshold = CONFIG.LUXURY === "1" ? BUSINESS_CONSTANTS.MIN_SCORE_FOR_LUXURY : BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT;
     let convertSuccess = false;
-    if (typeof $request === "undefined") {
+    const now = new Date();
+    if (typeof $request === "undefined" && now.getHours() === 0 && now.getMinutes() === 1) {
         const delay = Math.floor(Math.random() * BUSINESS_CONSTANTS.EXCHANGE_JITTER_MS);
         $.log(`会员兑换: 随机等待 ${(delay / 1000).toFixed(1)} 秒`);
         await sleep(delay);
+    } else {
+        $.log(`会员兑换: 当前 ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}，仅在定时任务 00:01 尝试`);
+        return false;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
         await getAsset(ID, true);

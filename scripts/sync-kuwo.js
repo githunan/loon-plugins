@@ -139,7 +139,7 @@ function applyReliabilityPatches(text) {
   next = once(
     next,
     '    taskSuccessCount += await surprise(ID);\n    taskListCache = null;',
-    '    taskSuccessCount += await surprise(ID);\n    const convertSuccess = await exchangeAfterTasks(ID);\n    if (convertSuccess) taskSuccessCount++;\n    taskListCache = null;\n    taskListFailed = false;'
+    '    taskSuccessCount += await surprise(ID);\n    if (typeof $request === "undefined") {\n        const convertSuccess = await exchangeAfterTasks(ID);\n        if (convertSuccess) taskSuccessCount++;\n    }\n    taskListCache = null;\n    taskListFailed = false;'
   );
   if (!next) return null;
   next = once(
@@ -194,10 +194,14 @@ function applyReliabilityPatches(text) {
     }
     const threshold = CONFIG.LUXURY === "1" ? BUSINESS_CONSTANTS.MIN_SCORE_FOR_LUXURY : BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT;
     let convertSuccess = false;
-    if (typeof $request === "undefined") {
+    const now = new Date();
+    if (typeof $request === "undefined" && now.getHours() === 0 && now.getMinutes() === 1) {
         const delay = Math.floor(Math.random() * BUSINESS_CONSTANTS.EXCHANGE_JITTER_MS);
         $.log(\`会员兑换: 随机等待 \${(delay / 1000).toFixed(1)} 秒\`);
         await sleep(delay);
+    } else {
+        $.log(\`会员兑换: 当前 \${String(now.getHours()).padStart(2, "0")}:\${String(now.getMinutes()).padStart(2, "0")}，仅在定时任务 00:01 尝试\`);
+        return false;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
         await getAsset(ID, true);
