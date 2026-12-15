@@ -5,14 +5,12 @@ function scrubAdObject(value) {
   if (Array.isArray(value.sdk_materials)) value.sdk_materials = [];
   if (Array.isArray(value.ad_materials_v2)) value.ad_materials_v2 = [];
   if (Array.isArray(value.batch_ma)) value.batch_ma = [];
-  if (Array.isArray(value.ad_materials_v2)) value.ad_materials_v2 = [];
 
   for (const key of [
     "ad_materials",
     "sdk_materials",
     "ad_materials_v2",
     "batch_ma",
-    "ad_materials_v2",
     "admaterial"
   ]) {
     if (Array.isArray(value[key])) value[key] = [];
