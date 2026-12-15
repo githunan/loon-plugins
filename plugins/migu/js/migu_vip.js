@@ -50,12 +50,6 @@ if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.tes
   $done({ status: 200, headers: $response.headers, body: JSON.stringify(body) });
 }
 
-if (typeof $response !== 'undefined' && /\/common\/v1\/settings-list\/INITPARAM(?:\?|$|\/)/.test(url)) {
-  let body = $response.body || '';
-  body = body.replace(/\\"can_skip\\"\s*:\s*true/g, '\\"can_skip\\":false');
-  body = body.replace(/您可以在%%秒后关闭该广告/g, '跳过开屏');
-  $done({ status: $response.status, headers: $response.headers, body });
-}
 if (/play(-pre)?\.miguvideo\.com\/playurl\//.test(url)) {
   url = setQ(url, "rateType", FORCE_RATE);
   url = setQ(url, "4kDifinition", "true");
