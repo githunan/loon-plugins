@@ -645,12 +645,12 @@ async function exchangeAfterTasks(ID) {
     const threshold = CONFIG.LUXURY === "1" ? BUSINESS_CONSTANTS.MIN_SCORE_FOR_LUXURY : BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT;
     let convertSuccess = false;
     const now = new Date();
-    if (typeof $request === "undefined" && now.getHours() === 0 && now.getMinutes() === 1) {
+    if (typeof $request === "undefined" && now.getHours() === 0 && now.getMinutes() === 0) {
         const delay = Math.floor(Math.random() * BUSINESS_CONSTANTS.EXCHANGE_JITTER_MS);
         $.log(`会员兑换: 随机等待 ${(delay / 1000).toFixed(1)} 秒`);
         await sleep(delay);
     } else {
-        $.log(`会员兑换: 当前 ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}，仅在定时任务 00:01 尝试`);
+        $.log(`会员兑换: 当前 ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}，仅在定时任务 00:00 触发`);
         return false;
     }
     for (let attempt = 0; attempt < 3; attempt++) {
