@@ -49,6 +49,17 @@ if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.tes
   };
   $done({ status: 200, headers: $response.headers, body: JSON.stringify(body) });
 }
+
+if (typeof $response !== 'undefined' && /\/common\/v1\/settings-list\/INITPARAM(?:\?|$|\/)/.test(url)) {
+  let body = $response.body || '';
+  body = body.replace(/BEFORE_PASTER_AD_CONFIG\\?"\s*:\s*\\?"((?:\\.|[^"\\])*)\\?"/g, (match, value) => {
+    const deescaped = value.replace(/\\n/g, '\n').replace(/\\"/g, '"');
+    const patched = deescaped.replace(/"can_skip"\s*:\s*true/, '"can_skip":false')
+      .replace(/您可以在%%秒后关闭该广告/g, '跳过开屏');
+    return match.replace(value, patched.replace(/\n/g, '\\n').replace(/"/g, '\\"'));
+  });
+  $done({ status: $response.status, headers: $response.headers, body });
+}
 if (/play(-pre)?\.miguvideo\.com\/playurl\//.test(url)) {
   url = setQ(url, "rateType", FORCE_RATE);
   url = setQ(url, "4kDifinition", "true");
