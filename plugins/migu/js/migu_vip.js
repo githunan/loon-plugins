@@ -1,4 +1,4 @@
-//2026/6/1
+//2026/12/16
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
@@ -8,7 +8,7 @@ const AUTH = {
   carrierCode: "CM",
   areaId: "551",
   cityId: "0551",
-  expiredOn: "1785428352000",
+  expiredOn: "1797350400000",
   sign:      "BD34A413A150FE91AED7241A9A03E3A4",
   clientId:  "809f891b829f43ad8105bfd7e82335fb",
   l_s:       "49192dbaa7c6b70f42a07906fbc6200b",
