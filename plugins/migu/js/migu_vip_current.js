@@ -1,4 +1,4 @@
-//2026/12/16 v5
+//2026/12/16 original-header-plus-playurl
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
@@ -19,7 +19,6 @@ const MIGU_UID = "2377a93d-03c8-447b-a82d-84687dd522ac";
 const LOGIN_DEVICE_ID = "95cf83d8-2e8e-4f43-bf96-0b0d61cbb37a";
 
 const FORCE_RATE = "4";
-const SPLASH_CID = "46951CCBDFAD608FBEEA0DAB2097D1CF";
 
 function setQ(u, k, v) {
   const re = new RegExp("([?&]" + k + "=)[^&]*", "i");
@@ -28,39 +27,6 @@ function setQ(u, k, v) {
 }
 
 let url = $request.url;
-
-if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.test(url)) {
-  if (url.indexOf(SPLASH_CID) >= 0) {
-    $done({});
-  }
-  const body = {
-    rc: 70200,
-    info_en: "success",
-    info_cn: "\u5e7f\u544a\u8bf7\u6c42\u6210\u529f",
-    adtype: "redirect",
-    mat: "content",
-    ma: "",
-    ma_enc: "base64",
-    dur: 0,
-    close_icon: "",
-    sessionid: "",
-    platform_id: "",
-    package_name: "",
-    need_send: "",
-    generalparams: { time: "0", flip_time: "0" },
-    batch_cnt: 0,
-    batch_ma: []
-  };
-  $done({ status: 200, headers: $response.headers, body: JSON.stringify(body) });
-}
-
-if (typeof $response !== 'undefined' && /\/common\/v1\/settings-list\/INITPARAM(?:\?|$|\/)/.test(url)) {
-  let body = $response.body || '';
-  body = body.replace(/\\"can_skip\\"\s*:\s*true/g, '\\"can_skip\\":false');
-  body = body.replace(/您可以在%%秒后关闭该广告/g, '跳过开屏');
-  $done({ status: $response.status, headers: $response.headers, body });
-}
-
 if (/play(-pre)?\.miguvideo\.com\/playurl\//.test(url)) {
   url = setQ(url, "rateType", FORCE_RATE);
   url = setQ(url, "4kDifinition", "true");
