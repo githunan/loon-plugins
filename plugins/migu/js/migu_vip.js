@@ -1,4 +1,4 @@
-//2026/12/16 v2
+//2026/12/16 v3
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
@@ -30,9 +30,9 @@ let url = $request.url;
 
 if (typeof $response !== 'undefined' && /\/request\/sdk(?:10|15)(?:\?|$|\/)/.test(url)) {
   const body = {
-    rc: 70204,
+    rc: 70200,
     info_en: "fail",
-    info_cn: "\u5e7f\u544a\u8bf7\u6c42\u5931\u8d25",
+    info_cn: "\u5e7f\u544a\u8bf7\u6c42\u6210\u529f",
     adtype: "redirect",
     mat: "content",
     ma: "",
