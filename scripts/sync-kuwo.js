@@ -141,7 +141,7 @@ function applyReliabilityPatches(text) {
   next = once(
     next,
     'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${task && task.goldNum || 59}`, headers: kw_headers })',
-    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    if (taskListFailed) return false;\n    const reward = taskGold(task, 59);\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${reward.gold}`, headers: kw_headers })'
+    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    if (taskListFailed || !task) return false;\n    const reward = taskGold(task, 59);\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${reward.gold}`, headers: kw_headers })'
   );
   if (!next) return null;
   next = once(
@@ -153,7 +153,7 @@ function applyReliabilityPatches(text) {
             .map(x => ({ gold: x.goldNum, extra: x.extraGoldNum || 0, time: x.time, unit: x.unit }));
     }`,
     `    const task = await getTaskByType(ID, 'listen');
-    if (taskListFailed) return 0;
+    if (taskListFailed || !task) return 0;
     if (task && task.listenList) {
         list = task.listenList
             .filter(x => x.timetraStatus != "0")
@@ -171,17 +171,15 @@ function applyReliabilityPatches(text) {
     const [uid, sid] = ID.split('@');
     let successCount = 0;
     const accumulationTask = await getTaskByType(ID, 'coinAccumulationTask');
-    if (taskListFailed) return 0;
-    const taskIds = accumulationTask && Array.isArray(accumulationTask.task)
-        ? accumulationTask.task.filter(x => x && Number(x.status) === 1).map(x => x.id)
-        : [1, 2, 3];
+    if (taskListFailed || !accumulationTask || !Array.isArray(accumulationTask.task)) return 0;
+    const taskIds = accumulationTask.task.filter(x => x && Number(x.status) === 1).map(x => x.id);
     for (let id of taskIds) {`
   );
   if (!next) return null;
   next = once(
     next,
     '    const videoTask = await getTaskByType(ID, "videoadver");\n    const videoCount = videoTask\n        ? Math.max(0, Number(videoTask.total || 0) - Number(videoTask.finishCount || 0))\n        : BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;',
-    '    const videoTask = await getTaskByType(ID, "videoadver");\n    let videoCount = BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;\n    if (videoTask) {\n        if (Array.isArray(videoTask.list)) {\n            videoCount = videoTask.list.filter(x => x && Number(x.status) === 0).length;\n        } else if (Number.isFinite(Number(videoTask.total))) {\n            videoCount = Math.max(0, Number(videoTask.total) - Number(videoTask.finishCount || 0));\n        } else {\n            videoCount = 0;\n        }\n    }'
+    '    const videoTask = await getTaskByType(ID, "videoadver");\n    let videoCount = 0;\n    if (!taskListFailed && videoTask) {\n        if (Array.isArray(videoTask.list)) {\n            videoCount = videoTask.list.filter(x => x && Number(x.status) === 0).length;\n        } else if (Number.isFinite(Number(videoTask.total))) {\n            videoCount = Math.max(0, Number(videoTask.total) - Number(videoTask.finishCount || 0));\n        } else {\n            videoCount = 0;\n        }\n    }'
   );
   if (!next) return null;
 
@@ -249,35 +247,35 @@ function taskGold(task, fallbackGold) {
 
 async function novel(ID) {
     const task = await getTaskByType(ID, 'novel');
-    if (taskListFailed) return false;
+    if (taskListFailed || !task) return false;
     const reward = taskGold(task, 18);
     return await doTask(ID, 'everydaymusic/doListen', \`from=novel&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日小说');
 }
 
 async function mobile(ID) {
     const task = await getTaskByType(ID, 'mobile');
-    if (taskListFailed) return false;
+    if (taskListFailed || !task) return false;
     const reward = taskGold(task, 18);
     return await doTask(ID, 'everydaymusic/doListen', \`from=mobile&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日听歌');
 }
 
 async function collect(ID) {
     const task = await getTaskByType(ID, 'collect');
-    if (taskListFailed) return false;
+    if (taskListFailed || !task) return false;
     const reward = taskGold(task, 18);
     return await doTask(ID, 'everydaymusic/doListen', \`from=collect&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日收藏');
 }
 
 async function video(ID) {
     const task = await getTaskByType(ID, 'videoadver');
-    if (taskListFailed) return false;
+    if (taskListFailed || !task) return false;
     const reward = taskGold(task, 58);
     return await doTask(ID, 'everydaymusic/doListen', \`from=videoadver&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '创意视频');
 }
 
 async function sign(ID) {
     const task = await getTaskByType(ID, 'clock');
-    if (taskListFailed) return false;
+    if (taskListFailed || !task) return false;
     const reward = taskGold(task, 110);
     return await doTask(ID, 'everydaymusic/doListen', \`from=sign&extraGoldNum=\${reward.extra || 110}\`, '每日签到');
 }
