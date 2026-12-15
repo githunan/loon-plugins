@@ -1,4 +1,4 @@
-//2026/12/16
+//2026/12/16 v2
 const AUTH = {
   userToken: "nlpsDFE0F729D453874D754D",
   userId:    "1245377469",
