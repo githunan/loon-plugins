@@ -47,6 +47,10 @@ function once(text, from, to) {
 function enableExchangeSwitch(text) {
   const steps = [
     [
+      'async function executeTasks(ID, displayName, dailyStats) {\n    $.log(`  - 获取资产...`);',
+      'async function executeTasks(ID, displayName, dailyStats) {\n    $.log(`  - 获取资产...`);\n    taskListCache = null;\n    taskListFailed = false;',
+    ],
+    [
       'let args = { phone: "", ocr: "", notify: "1" };',
       'let args = { phone: "", ocr: "", notify: "1", exchange: "1", luxury: "0" };',
     ],

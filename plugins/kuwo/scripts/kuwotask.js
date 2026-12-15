@@ -554,6 +554,8 @@ function sendDailySummary(stats) {
 
 async function executeTasks(ID, displayName, dailyStats) {
     $.log(`  - 获取资产...`);
+    taskListCache = null;
+    taskListFailed = false;
     let taskSuccessCount = 0; // 局部变量，避免全局污染
     let beforeScore = 0;
     await getAsset(ID);
