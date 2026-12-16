@@ -465,6 +465,12 @@ button { width: 100%; padding: 14px; margin-top: 8px; border: none; border-radiu
 
 async function runCron() {
     $.log("🔔 脚本开始运行...");
+    const cronNow = new Date();
+    if (cronNow.getHours() >= 7 && cronNow.getHours() < BUSINESS_CONSTANTS.LAST_RUN_HOUR && cronNow.getMinutes() === 0) {
+        const delay = Math.floor(Math.random() * 56 * 60 * 1000);
+        $.log(`白天任务错峰: 随机等待 ${(delay / 60000).toFixed(1)} 分钟`);
+        await sleep(delay);
+    }
     let rawData = $.getdata(CONFIG.KEY) || $.getdata("Kuwo_cookies");
     if (!rawData) {
         if (CONFIG.NOTIFY === "1" || isLastRun) {
@@ -1027,8 +1033,8 @@ async function Convert(ID) {
         return success;
     }
     let url = CONFIG.LUXURY === "1"
-        ? `getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=13&exchangeType=vip`
-        : `getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip`;
+        ? `https://integralapi.kuwo.cn/api/v1/online/sign/getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=13&exchangeType=vip`
+        : `https://integralapi.kuwo.cn/api/v1/online/sign/getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip`;
     url = url
         .replace(/\$\{loginUid\}/g, uid)
         .replace(/\$\{loginSid\}/g, sid);

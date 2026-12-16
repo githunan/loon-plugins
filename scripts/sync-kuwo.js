@@ -47,6 +47,10 @@ function once(text, from, to) {
 function enableExchangeSwitch(text) {
   const steps = [
     [
+      'async function runCron() {\n    $.log("🔔 脚本开始运行...");',
+      'async function runCron() {\n    $.log("🔔 脚本开始运行...");\n    const cronNow = new Date();\n    if (cronNow.getHours() >= 7 && cronNow.getHours() < BUSINESS_CONSTANTS.LAST_RUN_HOUR && cronNow.getMinutes() === 0) {\n        const delay = Math.floor(Math.random() * 56 * 60 * 1000);\n        $.log(`白天任务错峰: 随机等待 ${(delay / 60000).toFixed(1)} 分钟`);\n        await sleep(delay);\n    }',
+    ],
+    [
       'async function executeTasks(ID, displayName, dailyStats) {\n    $.log(`  - 获取资产...`);',
       'async function executeTasks(ID, displayName, dailyStats) {\n    $.log(`  - 获取资产...`);\n    taskListCache = null;\n    taskListFailed = false;',
     ],
