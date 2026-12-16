@@ -51,10 +51,6 @@ function enableExchangeSwitch(text) {
       'async function runCron() {\n    $.log("🔔 脚本开始运行...");\n    const cronNow = new Date();\n    if (cronNow.getHours() >= 7 && cronNow.getHours() < BUSINESS_CONSTANTS.LAST_RUN_HOUR && cronNow.getMinutes() === 0) {\n        const delay = Math.floor(Math.random() * 5 * 60 * 1000);\n        $.log(`白天任务错峰: 随机等待 ${(delay / 60000).toFixed(1)} 分钟`);\n        await sleep(delay);\n    }',
     ],
     [
-      'async function executeTasks(ID, displayName, dailyStats) {\n    $.log(`  - 获取资产...`);',
-      'async function executeTasks(ID, displayName, dailyStats) {\n    $.log(`  - 获取资产...`);\n    taskListCache = null;\n    taskListFailed = false;',
-    ],
-    [
       'let args = { phone: "", ocr: "", notify: "1" };',
       'let args = { phone: "", ocr: "", notify: "1", exchange: "1", luxury: "0" };',
     ],
@@ -131,8 +127,6 @@ function applyReliabilityPatches(text) {
   const dateTo = '`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`';
   if (!next.includes(dateFrom)) return null;
   next = next.split(dateFrom).join(dateTo);
-  next = once(next, 'let taskListCache = null;', 'let taskListCache = null;\nlet taskListFailed = false;');
-  if (!next) return null;
 
   const start = next.indexOf('    try {\n        if ($.asset && $.asset.data && $.asset.data.remainScore >= BUSINESS_CONSTANTS.MIN_SCORE_FOR_CONVERT)');
   const removeEnd = '\n    }\n    $.log(`  - 强制执行任务...`);';
@@ -142,37 +136,8 @@ function applyReliabilityPatches(text) {
 
   next = once(
     next,
-    '    taskSuccessCount += await surprise(ID);\n    taskListCache = null;',
-    '    taskSuccessCount += await surprise(ID);\n    if (typeof $request === "undefined") {\n        const convertSuccess = await exchangeAfterTasks(ID);\n        if (convertSuccess) taskSuccessCount++;\n    }\n    taskListCache = null;\n    taskListFailed = false;'
-  );
-  if (!next) return null;
-  next = once(
-    next,
-    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${task && task.goldNum || 59}`, headers: kw_headers })',
-    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    if (!taskListFailed && !task) return false;\n    const reward = taskGold(task, 59);\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${reward.gold}`, headers: kw_headers })'
-  );
-  if (!next) return null;
-  next = once(
-    next,
-    `async function Earning(ID) {
-    const [uid, sid] = ID.split('@');
-    let successCount = 0;
-    for (let id of [1, 2, 3]) {`,
-    `async function Earning(ID) {
-    const [uid, sid] = ID.split('@');
-    let successCount = 0;
-    const accumulationTask = await getTaskByType(ID, 'coinAccumulationTask');
-    if (!taskListFailed && (!accumulationTask || !Array.isArray(accumulationTask.task))) return 0;
-    const taskIds = accumulationTask && Array.isArray(accumulationTask.task)
-        ? accumulationTask.task.filter(x => x && Number(x.status) === 1).map(x => x.id)
-        : [1, 2, 3];
-    for (let id of taskIds) {`
-  );
-  if (!next) return null;
-  next = once(
-    next,
-    '    const videoTask = await getTaskByType(ID, "videoadver");\n    const videoCount = videoTask\n        ? Math.max(0, Number(videoTask.total || 0) - Number(videoTask.finishCount || 0))\n        : BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;',
-    '    const videoTask = await getTaskByType(ID, "videoadver");\n    let videoCount = BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;\n    if (videoTask) {\n        let fromStatus = 0;\n        let fromTotal = 0;\n        if (Array.isArray(videoTask.list)) {\n            fromStatus = videoTask.list.filter(x => x && Number(x.status) === 0).length;\n        }\n        if (Number.isFinite(Number(videoTask.total))) {\n            fromTotal = Math.max(0, Number(videoTask.total) - Number(videoTask.finishCount || 0));\n        }\n        videoCount = Math.max(fromStatus, fromTotal);\n    }'
+    '    taskSuccessCount += await surprise(ID);',
+    '    taskSuccessCount += await surprise(ID);\n    if (typeof $request === "undefined") {\n        const convertSuccess = await exchangeAfterTasks(ID);\n        if (convertSuccess) taskSuccessCount++;\n    }'
   );
   if (!next) return null;
 
@@ -207,246 +172,6 @@ function applyReliabilityPatches(text) {
 
 `;
   return once(next, 'async function getNickname(ID) {', exchangeHelper + 'async function getNickname(ID) {');
-}
-
-const dynamicTaskSource = `
-async function getTaskList(ID) {
-    if (taskListCache) return taskListCache;
-    if (taskListFailed) return [];
-    const [uid, sid] = ID.split('@');
-    try {
-        const resp = await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers });
-        const body = JSON.parse(resp.body);
-        taskListCache = body.code === 200 && body.data && Array.isArray(body.data.dataList) ? body.data.dataList : [];
-        taskListFailed = body.code !== 200 || !body.data || !Array.isArray(body.data.dataList);
-    } catch (e) {
-        taskListCache = [];
-        taskListFailed = true;
-    }
-    return taskListCache;
-}
-
-async function getTaskByType(ID, taskType) {
-    const tasks = await getTaskList(ID);
-    const matches = tasks.filter(x => x && x.taskType === taskType);
-    if (matches.length > 1) $.log(\`    > 任务列表存在 \${matches.length} 个 \${taskType}，仅处理第一条\`);
-    return matches[0] || null;
-}
-
-function taskGold(task, fallbackGold) {
-    const gold = Number(task && task.goldNum);
-    const extra = Number(task && task.extraGoldNum);
-    return {
-        gold: Number.isFinite(gold) && gold > 0 ? gold : fallbackGold,
-        extra: Number.isFinite(extra) && extra > 0 ? extra : 0
-    };
-}
-
-async function novel(ID) {
-    const task = await getTaskByType(ID, 'novel');
-    if (!taskListFailed && !task) return false;
-    const reward = taskGold(task, 18);
-    return await doTask(ID, 'everydaymusic/doListen', \`from=novel&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日小说');
-}
-
-async function mobile(ID) {
-    const task = await getTaskByType(ID, 'mobile');
-    if (!taskListFailed && !task) return false;
-    const reward = taskGold(task, 18);
-    return await doTask(ID, 'everydaymusic/doListen', \`from=mobile&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日听歌');
-}
-
-async function collect(ID) {
-    const task = await getTaskByType(ID, 'collect');
-    if (!taskListFailed && !task) return false;
-    const reward = taskGold(task, 18);
-    return await doTask(ID, 'everydaymusic/doListen', \`from=collect&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日收藏');
-}
-
-async function video(ID) {
-    const task = await getTaskByType(ID, 'videoadver');
-    if (!taskListFailed && !task) return false;
-    const reward = taskGold(task, 58);
-    return await doTask(ID, 'everydaymusic/doListen', \`from=videoadver&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '创意视频');
-}
-
-async function sign(ID) {
-    const task = await getTaskByType(ID, 'clock');
-    if (!taskListFailed && !task) return false;
-    const reward = taskGold(task, 110);
-    return await doTask(ID, 'everydaymusic/doListen', \`from=sign&extraGoldNum=\${reward.extra || 110}\`, '每日签到');
-}
-`;
-
-function addDynamicTaskList(text) {
-  let next = once(
-    text,
-    'let surpriseState = new Map();',
-    'let surpriseState = new Map();\nlet taskListCache = null;'
-  );
-  if (!next) return null;
-
-  next = once(
-    next,
-    '// 任务执行函数，返回是否成功\nconst doTask = async (ID, path, q, name) => {',
-    `// 任务执行函数，返回是否成功
-${dynamicTaskSource}
-const doTask = async (ID, path, q, name) => {`
-  );
-  if (!next) return null;
-
-  next = once(
-    next,
-    "async function novel(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=novel&goldNum=18', '每日小说'); }\nasync function mobile(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=mobile&goldNum=18', '每日听歌'); }\nasync function collect(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=collect&goldNum=18', '每日收藏'); }\nasync function video(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=videoadver&goldNum=58', '创意视频'); }\nasync function sign(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=sign&extraGoldNum=110', '每日签到'); }\n",
-    ''
-  );
-  if (!next) return null;
-
-  next = once(
-    next,
-    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=59`, headers: kw_headers })',
-    'async function Clockin(ID) {\n    const [uid, sid] = ID.split(\'@\');\n    let success = false;\n    const task = await getTaskByType(ID, \'clock\');\n    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=${uid}&loginSid=${sid}&from=clock&goldNum=${task && task.goldNum || 59}`, headers: kw_headers })'
-  );
-  if (!next) return null;
-
-  next = once(
-    next,
-    `async function Listen(ID) {
-    const [uid, sid] = ID.split('@');
-    let list = [];
-    let successCount = 0;
-
-    await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers }).then(resp => {
-        try {
-            const o = JSON.parse(resp.body);
-            if (o.code === 200) {
-                const t = o.data.dataList.find(x => x.taskType === "listen");
-                if (t && t.listenList) {
-                    list = t.listenList.filter(x => x.timetraStatus != "0").map(x => ({ gold: x.goldNum, time: x.time, unit: x.unit }));
-                }
-            }
-        } catch (e) {
-            $.log(\`    > 听歌列表解析失败: \${e.message}\`);
-        }
-    }).catch(err => {
-        $.log(\`    > 听歌列表请求失败: \${err.message}\`);
-    });
-
-    for (let t of list) {
-        await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=\${uid}&loginSid=\${sid}&from=listen&goldNum=\${t.gold}&listenTime=\${t.time}&unit=\${t.unit}\`, headers: kw_headers }).then(resp => {`,
-    `async function Listen(ID) {
-    const [uid, sid] = ID.split('@');
-    let list = [];
-    let successCount = 0;
-
-    const task = await getTaskByType(ID, 'listen');
-    if (!taskListFailed && !task) return 0;
-    if (task && task.listenList) {
-        list = task.listenList
-            .filter(x => x.timetraStatus != "0")
-            .map(x => ({ gold: x.goldNum, extra: x.extraGoldNum || 0, time: x.time, unit: x.unit }));
-    } else if (taskListFailed) {
-        await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers }).then(resp => {
-            try {
-                const o = JSON.parse(resp.body);
-                const t = o.data && Array.isArray(o.data.dataList) ? o.data.dataList.find(x => x.taskType === "listen") : null;
-                if (t && Array.isArray(t.listenList)) {
-                    list = t.listenList
-                        .filter(x => x.timetraStatus != "0")
-                        .map(x => ({ gold: Number(x.goldNum) || 0, extra: Number(x.extraGoldNum) || 0, time: x.time, unit: x.unit }));
-                }
-            } catch (e) {
-                $.log(\`    > 听歌列表解析失败: \${e.message}\`);
-            }
-        }).catch(err => $.log(\`    > 听歌列表请求失败: \${err.message}\`));
-    }
-
-    for (let t of list) {
-        await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=\${uid}&loginSid=\${sid}&from=listen&goldNum=\${t.gold}&extraGoldNum=\${t.extra}&listenTime=\${t.time}&unit=\${t.unit}\`, headers: kw_headers }).then(resp => {`
-  );
-  if (!next) return null;
-
-  next = once(
-    next,
-    `    for (let i = 0; i < BUSINESS_CONSTANTS.VIDEO_TASK_COUNT; i++) {
-        if (await video(ID)) taskSuccessCount++;
-        if (i % 2 == 0) await sleep(500);
-    }`,
-    `    const videoTask = await getTaskByType(ID, "videoadver");
-    const videoCount = videoTask
-        ? Math.max(0, Number(videoTask.total || 0) - Number(videoTask.finishCount || 0))
-        : BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;
-    for (let i = 0; i < videoCount; i++) {
-        if (await video(ID)) taskSuccessCount++;
-        if (i % 2 == 0) await sleep(500);
-    }`
-  );
-  if (!next) return null;
-
-  return once(
-    next,
-    '    taskSuccessCount += await surprise(ID);',
-    '    taskSuccessCount += await surprise(ID);\n    taskListCache = null;'
-  );
-}
-
-function convertFunction(query) {
-  const weekly = query
-    .replace(/([?&])quotaId=[^&]*/, '$1quotaId=161')
-    .replace(/([?&])exchangeType=[^&]*/, '$1exchangeType=svip');
-  const luxury = query
-    .replace(/([?&])quotaId=[^&]*/, '$1quotaId=13')
-    .replace(/([?&])exchangeType=[^&]*/, '$1exchangeType=vip');
-  return `async function Convert(ID) {
-    const [uid, sid] = ID.split('@');
-    let success = false;
-    if (CONFIG.EXCHANGE !== "1") {
-        $.log("会员兑换: 已关闭");
-        return success;
-    }
-    let url = CONFIG.LUXURY === "1"
-        ? \`${luxury}\`
-        : \`${weekly}\`;
-    url = url
-        .replace(/\\$\\{loginUid\\}/g, uid)
-        .replace(/\\$\\{loginSid\\}/g, sid);
-    if (!url.startsWith("http")) url = \`https://integralapi.kuwo.cn/api/v1/online/sign/\${url}\`;
-    await $.http.get({ url, headers: kw_headers }).then(resp => {
-        try {
-            $.log("🟡正在执行会员兑换任务...");
-            const o = JSON.parse(resp.body);
-            let desc;
-            if (o.code === 200 && o.msg === "success" && o.success === true) {
-                desc = o.data.description;
-                if (desc === "成功") {
-                    success = true;
-                    desc = \`🎉会员兑换: \${desc}\`;
-                } else if (desc === "您的余额不足，继续做任务赚金币吧") {
-                    desc = \`🔴会员兑换: \${desc}\`;
-                } else if (desc === "用户未登录") {
-                    desc = \`🔴会员兑换: \${desc}\`;
-                } else {
-                    desc = \`⚠️会员兑换: \${desc}\`;
-                }
-            } else {
-                desc = \`❌会员兑换: 错误!\`;
-                $.log(resp.body);
-            }
-            $.log(desc);
-            notifyMsg.push(desc);
-        } catch (e) {
-            const desc = \`❌会员兑换: 解析失败 \${e.message}\`;
-            $.log(desc);
-            notifyMsg.push(desc);
-        }
-    }).catch(err => {
-        const desc = \`❌会员兑换: 请求失败 \${err.message}\`;
-        $.log(desc);
-        notifyMsg.push(desc);
-    });
-    return success;
-}
-`;
 }
 
 function applyResultPatches(text) {
@@ -541,6 +266,65 @@ function applyResultPatches(text) {
   return next;
 }
 
+function convertFunction(query) {
+  const weekly = query
+    .replace(/([?&])quotaId=[^&]*/, '$1quotaId=161')
+    .replace(/([?&])exchangeType=[^&]*/, '$1exchangeType=svip');
+  const luxury = query
+    .replace(/([?&])quotaId=[^&]*/, '$1quotaId=13')
+    .replace(/([?&])exchangeType=[^&]*/, '$1exchangeType=vip');
+  return `async function Convert(ID) {
+    const [uid, sid] = ID.split('@');
+    let success = false;
+    if (CONFIG.EXCHANGE !== "1") {
+        $.log("会员兑换: 已关闭");
+        return success;
+    }
+    let url = CONFIG.LUXURY === "1"
+        ? \`${luxury}\`
+        : \`${weekly}\`;
+    url = url
+        .replace(/\\$\\{loginUid\\}/g, uid)
+        .replace(/\\$\\{loginSid\\}/g, sid);
+    if (!url.startsWith("http")) url = \`https://integralapi.kuwo.cn/api/v1/online/sign/\${url}\`;
+    await $.http.get({ url, headers: kw_headers }).then(resp => {
+        try {
+            $.log("🟡正在执行会员兑换任务...");
+            const o = JSON.parse(resp.body);
+            let desc;
+            if (o.code === 200 && o.msg === "success" && o.success === true) {
+                desc = o.data.description;
+                if (desc === "成功") {
+                    success = true;
+                    desc = \`🎉会员兑换: \${desc}\`;
+                } else if (desc === "您的余额不足，继续做任务赚金币吧") {
+                    desc = \`🔴会员兑换: \${desc}\`;
+                } else if (desc === "用户未登录") {
+                    desc = \`🔴会员兑换: \${desc}\`;
+                } else {
+                    desc = \`⚠️会员兑换: \${desc}\`;
+                }
+            } else {
+                desc = \`❌会员兑换: 错误!\`;
+                $.log(resp.body);
+            }
+            $.log(desc);
+            notifyMsg.push(desc);
+        } catch (e) {
+            const desc = \`❌会员兑换: 解析失败 \${e.message}\`;
+            $.log(desc);
+            notifyMsg.push(desc);
+        }
+    }).catch(err => {
+        const desc = \`❌会员兑换: 请求失败 \${err.message}\`;
+        $.log(desc);
+        notifyMsg.push(desc);
+    });
+    return success;
+}
+`;
+}
+
 function replaceConvert(text, query) {
   const start = text.search(/async function Convert\s*\(/);
   if (start < 0) return null;
@@ -557,9 +341,7 @@ function rewriteScript(upstreamText, query) {
   );
   const withSwitch = enableExchangeSwitch(rewritten);
   if (!withSwitch) return null;
-  const withTaskList = addDynamicTaskList(withSwitch);
-  if (!withTaskList) return null;
-  const withReliability = applyReliabilityPatches(withTaskList);
+  const withReliability = applyReliabilityPatches(withSwitch);
   if (!withReliability) return null;
   const withResults = applyResultPatches(withReliability);
   if (!withResults) return null;
@@ -602,7 +384,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('getTaskByType') || !next.includes('taskListFailed') || !next.includes('videoTask.total') || !next.includes('videoTask.list') || !next.includes('obtained') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('Math.random() * 5 * 60 * 1000') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }
