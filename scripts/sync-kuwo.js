@@ -102,7 +102,7 @@ function enableExchangeSwitch(text) {
     ],
     [
       '    MIN_SCORE_FOR_CONVERT: 150000,  // 最低兑换积分阈值',
-      '    MIN_SCORE_FOR_CONVERT: 50000,  // 7天超级会员所需积分\n    MIN_SCORE_FOR_LUXURY: 150000,  // 31天豪华VIP所需积分\n    EXCHANGE_JITTER_MS: 180000,     // 定时兑换随机等待上限',
+      '    MIN_SCORE_FOR_CONVERT: 50000,  // 7天超级会员所需积分\n    MIN_SCORE_FOR_LUXURY: 130000,  // 31天豪华VIP所需积分\n    EXCHANGE_JITTER_MS: 180000,     // 定时兑换随机等待上限',
     ],
     [
       '    NOTIFY: ARGS.notify || "1",\n    KEY: "cookie_kuwo_v2"',
@@ -384,7 +384,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 150000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('Math.random() * 5 * 60 * 1000') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('Math.random() * 5 * 60 * 1000') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }

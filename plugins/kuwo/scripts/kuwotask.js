@@ -113,7 +113,7 @@ function maskSensitiveInfo(str, type = 'phone') {
 // 业务常量配置（必须在使用前定义）
 const BUSINESS_CONSTANTS = {
     MIN_SCORE_FOR_CONVERT: 50000,  // 7天超级会员所需积分
-    MIN_SCORE_FOR_LUXURY: 150000,  // 31天豪华VIP所需积分
+    MIN_SCORE_FOR_LUXURY: 130000,  // 31天豪华VIP所需积分
     EXCHANGE_JITTER_MS: 180000,     // 定时兑换随机等待上限
     SURPRISE_MAX_RUN_COUNT: 6,      // 惊喜任务最大执行次数
     VIDEO_TASK_COUNT: 5,            // 视频任务执行次数
@@ -955,8 +955,8 @@ async function Convert(ID) {
         return success;
     }
     let url = CONFIG.LUXURY === "1"
-        ? `getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=13&exchangeType=vip`
-        : `getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip`;
+        ? `https://integralapi.kuwo.cn/api/v1/online/sign/getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=13&exchangeType=vip`
+        : `https://integralapi.kuwo.cn/api/v1/online/sign/getExchangeAward?loginUid=${uid}&loginSid=${sid}&platform=ios&source=kwplayer_ip_11.1.0.0_TJ.ipa&version=11.1.0.0&quotaId=161&exchangeType=svip`;
     url = url
         .replace(/\$\{loginUid\}/g, uid)
         .replace(/\$\{loginSid\}/g, sid);
