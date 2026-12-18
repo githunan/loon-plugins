@@ -47,10 +47,6 @@ function once(text, from, to) {
 function enableExchangeSwitch(text) {
   const steps = [
     [
-      'async function runCron() {\n    $.log("🔔 脚本开始运行...");',
-      'async function runCron() {\n    $.log("🔔 脚本开始运行...");\n    const cronNow = new Date();\n    if (cronNow.getHours() >= 7 && cronNow.getHours() < BUSINESS_CONSTANTS.LAST_RUN_HOUR && cronNow.getMinutes() === 0) {\n        const delay = Math.floor(Math.random() * 5 * 60 * 1000);\n        $.log(`白天任务错峰: 随机等待 ${(delay / 60000).toFixed(1)} 分钟`);\n        await sleep(delay);\n    }',
-    ],
-    [
       'let args = { phone: "", ocr: "", notify: "1" };',
       'let args = { phone: "", ocr: "", notify: "1", exchange: "1", luxury: "0" };',
     ],
@@ -384,7 +380,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('Math.random() * 5 * 60 * 1000') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }

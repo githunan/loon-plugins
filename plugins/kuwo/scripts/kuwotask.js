@@ -463,12 +463,6 @@ button { width: 100%; padding: 14px; margin-top: 8px; border: none; border-radiu
 
 async function runCron() {
     $.log("🔔 脚本开始运行...");
-    const cronNow = new Date();
-    if (cronNow.getHours() >= 7 && cronNow.getHours() < BUSINESS_CONSTANTS.LAST_RUN_HOUR && cronNow.getMinutes() === 0) {
-        const delay = Math.floor(Math.random() * 5 * 60 * 1000);
-        $.log(`白天任务错峰: 随机等待 ${(delay / 60000).toFixed(1)} 分钟`);
-        await sleep(delay);
-    }
     let rawData = $.getdata(CONFIG.KEY) || $.getdata("Kuwo_cookies");
     if (!rawData) {
         if (CONFIG.NOTIFY === "1" || isLastRun) {
