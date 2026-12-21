@@ -170,6 +170,152 @@ function applyReliabilityPatches(text) {
   return once(next, 'async function getNickname(ID) {', exchangeHelper + 'async function getNickname(ID) {');
 }
 
+function applyDynamicTaskPatches(text) {
+  let next = once(
+    text,
+    'let surpriseState = new Map();',
+    `let surpriseState = new Map();
+let taskListCache = null;
+let taskListFailed = false;`
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    `async function executeTasks(ID, displayName, dailyStats) {
+    $.log(\`  - 获取资产...\`);`,
+    `async function executeTasks(ID, displayName, dailyStats) {
+    $.log(\`  - 获取资产...\`);
+    taskListCache = null;
+    taskListFailed = false;`
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    `    for (let i = 0; i < BUSINESS_CONSTANTS.VIDEO_TASK_COUNT; i++) {
+        if (await video(ID)) taskSuccessCount++;
+        if (i % 2 == 0) await sleep(500);
+    }`,
+    `    const videoTask = await getTaskByType(ID, "videoadver");
+    const videoCount = videoTask
+        ? Math.max(BUSINESS_CONSTANTS.VIDEO_TASK_COUNT, Number(videoTask.total || 0) - Number(videoTask.finishCount || 0))
+        : BUSINESS_CONSTANTS.VIDEO_TASK_COUNT;
+    for (let i = 0; i < videoCount; i++) {
+        if (await video(ID)) taskSuccessCount++;
+        if (i % 2 == 0) await sleep(500);
+    }`
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    '    taskSuccessCount += await surprise(ID);',
+    '    taskSuccessCount += await surprise(ID);\n    taskListCache = null;\n    taskListFailed = false;'
+  );
+  if (!next) return null;
+
+  const helper = `async function getTaskList(ID) {
+    if (taskListCache) return taskListCache;
+    if (taskListFailed) return [];
+    const [uid, sid] = ID.split('@');
+    try {
+        const resp = await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList?loginUid=\${uid}&loginSid=\${sid}\`, headers: kw_headers });
+        const body = JSON.parse(resp.body);
+        taskListFailed = body.code !== 200 || !body.data || !Array.isArray(body.data.dataList);
+        taskListCache = taskListFailed ? [] : body.data.dataList;
+    } catch (e) {
+        taskListCache = [];
+        taskListFailed = true;
+    }
+    return taskListCache;
+}
+
+async function getTaskByType(ID, taskType) {
+    const tasks = await getTaskList(ID);
+    return tasks.find(x => x && x.taskType === taskType) || null;
+}
+
+function taskGold(task, fallbackGold) {
+    const gold = Number(task && task.goldNum);
+    const extra = Number(task && task.extraGoldNum);
+    return {
+        gold: Number.isFinite(gold) && gold > 0 ? gold : fallbackGold,
+        extra: Number.isFinite(extra) && extra > 0 ? extra : 0
+    };
+}
+
+`;
+  next = once(next, 'const doTask = async (ID, path, q, name) => {', helper + 'const doTask = async (ID, path, q, name) => {');
+  if (!next) return null;
+
+  const wrappers = `async function novel(ID) {
+    const reward = taskGold(await getTaskByType(ID, 'novel'), 18);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=novel&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日小说');
+}
+async function mobile(ID) {
+    const reward = taskGold(await getTaskByType(ID, 'mobile'), 18);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=mobile&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日听歌');
+}
+async function collect(ID) {
+    const reward = taskGold(await getTaskByType(ID, 'collect'), 18);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=collect&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '每日收藏');
+}
+async function video(ID) {
+    const reward = taskGold(await getTaskByType(ID, 'videoadver'), 58);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=videoadver&goldNum=\${reward.gold}&extraGoldNum=\${reward.extra}\`, '创意视频');
+}
+async function sign(ID) {
+    const reward = taskGold(await getTaskByType(ID, 'clock'), 110);
+    return await doTask(ID, 'everydaymusic/doListen', \`from=sign&extraGoldNum=\${reward.extra || 110}\`, '每日签到');
+}`;
+  const fixedWrappers = `async function novel(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=novel&goldNum=18', '每日小说'); }
+async function mobile(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=mobile&goldNum=18', '每日听歌'); }
+async function collect(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=collect&goldNum=18', '每日收藏'); }
+async function video(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=videoadver&goldNum=58', '创意视频'); }
+async function sign(ID) { return await doTask(ID, 'everydaymusic/doListen', 'from=sign&extraGoldNum=110', '每日签到'); }`;
+  next = once(next, fixedWrappers, wrappers);
+  if (!next) return null;
+
+  next = once(
+    next,
+    `    await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=\${uid}&loginSid=\${sid}&from=clock&goldNum=59\`, headers: kw_headers })`,
+    `    const reward = taskGold(await getTaskByType(ID, 'clock'), 59);
+    await $.http.get({ url: \`https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newDoListen?loginUid=\${uid}&loginSid=\${sid}&from=clock&goldNum=\${reward.gold}\`, headers: kw_headers })`
+  );
+  if (!next) return null;
+
+  const listenFnStart = next.indexOf('async function Listen(ID) {');
+  const listenRequestStart = next.indexOf('    await $.http.get({ url: `https://integralapi.kuwo.cn/api/v1/online/sign/v1/earningSignIn/newUserSignList', listenFnStart);
+  const listenEnd = next.indexOf('\n\n    for (let t of list) {', listenRequestStart);
+  if (listenFnStart < 0 || listenRequestStart < 0 || listenEnd < 0) return null;
+  next = next.slice(0, listenRequestStart) + `    const task = await getTaskByType(ID, 'listen');
+    if (task && Array.isArray(task.listenList)) {
+        list = task.listenList
+            .filter(x => x && x.timetraStatus != "0")
+            .map(x => ({ gold: Number(x.goldNum) || 0, extra: Number(x.extraGoldNum) || 0, time: x.time, unit: x.unit }));
+    }` + next.slice(listenEnd);
+  next = once(
+    next,
+    '&from=listen&goldNum=${t.gold}&listenTime=${t.time}&unit=${t.unit}',
+    '&from=listen&goldNum=${t.gold}&extraGoldNum=${t.extra}&listenTime=${t.time}&unit=${t.unit}'
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    `    let successCount = 0;
+    for (let id of [1, 2, 3]) {`,
+    `    let successCount = 0;
+    const accumulationTask = await getTaskByType(ID, 'coinAccumulationTask');
+    const taskIds = accumulationTask && Array.isArray(accumulationTask.task)
+        ? accumulationTask.task.map(x => x && Number(x.id)).filter(x => Number.isFinite(x) && x > 0)
+        : [];
+    for (let id of (taskIds.length ? taskIds : [1, 2, 3])) {`
+  );
+  return next;
+}
+
 function applyResultPatches(text) {
   const steps = [
     [
@@ -186,12 +332,8 @@ function applyResultPatches(text) {
                 }`,
     ],
     [
-      `            if (o.code === 200) {
-                success = true;
-                notifyMsg.push(\`⏰打卡: \${o.data.description}\`);`,
-      `            if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {
-                success = true;
-                notifyMsg.push(\`⏰打卡: \${o.data.description}\`);`,
+      `            if (o.code === 200) {\n                success = true;\n                notifyMsg.push(\`⏰打卡: \${o.data.description}\`);`,
+      `            if (o.code === 200 && (!o.data || Number(o.data.obtain || 0) > 0 || o.data.description === "成功")) {\n                success = true;\n                notifyMsg.push(\`⏰打卡: \${o.data.description}\`);`,
     ],
     [
       `                if (o.code === 200) {
@@ -337,7 +479,9 @@ function rewriteScript(upstreamText, query) {
   );
   const withSwitch = enableExchangeSwitch(rewritten);
   if (!withSwitch) return null;
-  const withReliability = applyReliabilityPatches(withSwitch);
+  const withDynamic = applyDynamicTaskPatches(withSwitch);
+  if (!withDynamic) return null;
+  const withReliability = applyReliabilityPatches(withDynamic);
   if (!withReliability) return null;
   const withResults = applyResultPatches(withReliability);
   if (!withResults) return null;
@@ -380,7 +524,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭') || !next.includes('getTaskByType') || !next.includes('taskGold')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }
