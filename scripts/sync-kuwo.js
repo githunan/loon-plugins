@@ -137,6 +137,28 @@ function applyReliabilityPatches(text) {
   );
   if (!next) return null;
 
+  next = once(
+    next,
+    `    if (dailyStats && dailyStats.accounts[ID]) {
+        dailyStats.accounts[ID].goldEarned += earnedThisRun;
+        dailyStats.accounts[ID].taskCount += taskSuccessCount;
+    }`,
+    `    let dailyEarned = 0;
+    if (dailyStats && dailyStats.accounts[ID]) {
+        dailyStats.accounts[ID].goldEarned += earnedThisRun;
+        dailyStats.accounts[ID].taskCount += taskSuccessCount;
+        dailyEarned = dailyStats.accounts[ID].goldEarned;
+    }`
+  );
+  if (!next) return null;
+
+  next = once(
+    next,
+    '    notifyMsg.push(`📈 本次: +${earnedThisRun} 金币`);',
+    '    notifyMsg.push(`📈 本次: +${earnedThisRun} 金币`);\n    notifyMsg.push(`📅 今日累计: +${dailyEarned} 金币`);'
+  );
+  if (!next) return null;
+
   const exchangeHelper = `async function exchangeAfterTasks(ID) {
     if (CONFIG.EXCHANGE !== "1") {
         $.log("会员兑换: 已关闭");
@@ -524,7 +546,7 @@ if (mode === '--apply') {
   }
 
   const next = rewriteScript(upstreamText, query);
-  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭') || !next.includes('getTaskByType') || !next.includes('taskGold')) {
+  if (!next || !next.includes('platform=ios') || !next.includes(TASK_URL) || !next.includes('CONFIG.EXCHANGE') || !next.includes('CONFIG.LUXURY') || !next.includes('MIN_SCORE_FOR_CONVERT: 50000') || !next.includes('MIN_SCORE_FOR_LUXURY: 130000') || !next.includes('quotaId=13') || !next.includes('exchangeType=svip') || !next.includes('exchangeAfterTasks') || !next.includes('会员兑换: 已关闭') || !next.includes('getTaskByType') || !next.includes('taskGold') || !next.includes('今日累计')) {
     console.error('Kuwo exchange patch did not apply; leaving the local script in place.');
     process.exit(1);
   }

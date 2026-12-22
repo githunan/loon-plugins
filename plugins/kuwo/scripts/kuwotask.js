@@ -618,15 +618,18 @@ async function executeTasks(ID, displayName, dailyStats) {
     }
     let earnedThisRun = Math.max(0, afterScore - beforeScore);
 
+    let dailyEarned = 0;
     if (dailyStats && dailyStats.accounts[ID]) {
         dailyStats.accounts[ID].goldEarned += earnedThisRun;
         dailyStats.accounts[ID].taskCount += taskSuccessCount;
+        dailyEarned = dailyStats.accounts[ID].goldEarned;
     }
 
     // 精简通知：只显示关键信息
     notifyMsg.push(`✅ 成功: ${taskSuccessCount}个任务`);
     notifyMsg.push(`💰 积分: ${afterScore} (¥${(afterScore / BUSINESS_CONSTANTS.SCORE_TO_YUAN_RATIO).toFixed(2)})`);
     notifyMsg.push(`📈 本次: +${earnedThisRun} 金币`);
+    notifyMsg.push(`📅 今日累计: +${dailyEarned} 金币`);
     $.log(`    > 成功任务: ${taskSuccessCount}, 本次获得: ${earnedThisRun} 金币`);
 }
 
