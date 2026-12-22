@@ -159,6 +159,13 @@ function applyReliabilityPatches(text) {
   );
   if (!next) return null;
 
+  next = once(
+    next,
+    '    $.log(`    > 成功任务: ${taskSuccessCount}, 本次获得: ${earnedThisRun} 金币`);',
+    '    $.log(`    > 成功任务: ${taskSuccessCount}, 本次获得: ${earnedThisRun} 金币, 今日累计: ${dailyEarned} 金币`);'
+  );
+  if (!next) return null;
+
   const exchangeHelper = `async function exchangeAfterTasks(ID) {
     if (CONFIG.EXCHANGE !== "1") {
         $.log("会员兑换: 已关闭");

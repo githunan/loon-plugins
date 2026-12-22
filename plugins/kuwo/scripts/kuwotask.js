@@ -630,7 +630,7 @@ async function executeTasks(ID, displayName, dailyStats) {
     notifyMsg.push(`💰 积分: ${afterScore} (¥${(afterScore / BUSINESS_CONSTANTS.SCORE_TO_YUAN_RATIO).toFixed(2)})`);
     notifyMsg.push(`📈 本次: +${earnedThisRun} 金币`);
     notifyMsg.push(`📅 今日累计: +${dailyEarned} 金币`);
-    $.log(`    > 成功任务: ${taskSuccessCount}, 本次获得: ${earnedThisRun} 金币`);
+    $.log(`    > 成功任务: ${taskSuccessCount}, 本次获得: ${earnedThisRun} 金币, 今日累计: ${dailyEarned} 金币`);
 }
 
 async function exchangeAfterTasks(ID) {
