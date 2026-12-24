@@ -2,6 +2,7 @@
 #!desc = 屏蔽 NGA 首页活动卡片及实测的 Tagtic 广告域名；不拦截 NGA 正文接口。
 #!author = Codex
 #!homepage = https://github.com/githunan/loon-plugins
+#!icon = https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/nga/assets/icon.png
 #!date = 2026-12-24
 #!tag = NGA,去广告
 #!type = normal
