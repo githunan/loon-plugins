@@ -1,5 +1,5 @@
 #!name = NGA 去广告
-#!desc = 屏蔽 NGA 首页广告轮播与实测的 Tagtic 广告域名；不拦截 NGA 正文接口。
+#!desc = 屏蔽 NGA 首页广告轮播、初心问答模块与实测的 Tagtic 广告域名；不拦截 NGA 正文接口。
 #!author = Codex
 #!homepage = https://github.com/githunan/loon-plugins
 #!date = 2026-12-24
@@ -12,7 +12,7 @@ DOMAIN,adlog.tagtic.cn,REJECT
 DOMAIN,log3.tagtic.cn,REJECT
 
 [Script]
-request if ${url} ~= /^https:\/\/ngabbs\.com\/nuke\.php\?__lib=app_inter&__act=banner_list$/i then script("home-banner.js") with tag="NGA 首页广告轮播净化", timeout=10
+request if ${url} ~= /^https:\/\/ngabbs\.com\/nuke\.php\?__lib=app_inter&__act=(?:banner_list|recmd_topic)$/i then script("home-banner.js") with tag="NGA 首页模块净化", timeout=10
 
 [Mitm]
 hostname = ngabbs.com
