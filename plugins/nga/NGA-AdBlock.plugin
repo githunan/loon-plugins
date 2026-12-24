@@ -1,0 +1,12 @@
+#!name = NGA 去广告（精确域名）
+#!desc = 屏蔽 NGA 实际使用的 Tagtic 广告 SDK、广告行为上报与广告日志域名；不拦截 NGA 正文接口。
+#!author = Codex
+#!homepage = https://github.com/githunan/loon-plugins
+#!date = 2026-12-24
+#!tag = NGA,去广告
+#!type = normal
+
+[Rule]
+DOMAIN,g1.tagtic.cn,REJECT
+DOMAIN,adlog.tagtic.cn,REJECT
+DOMAIN,log3.tagtic.cn,REJECT

@@ -60,6 +60,12 @@ https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/fake/upstre
 https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/douyin/DouYin.list
 ```
 
+### NGA 去广告
+
+```text
+https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/nga/NGA-AdBlock.plugin
+```
+
 ## 同步说明
 
 `.github/workflows/sync-plugins.yml` 会定时同步上游内容；现有 raw 链接保持不变。
