@@ -12,7 +12,7 @@ DOMAIN,adlog.tagtic.cn,REJECT
 DOMAIN,log3.tagtic.cn,REJECT
 
 [Script]
-request if ${url} ~= /^https:\/\/ngabbs\.com\/nuke\.php\?__lib=app_inter&__act=(?:banner_list|recmd_topic)$/i then script("home-banner.js") with tag="NGA 首页模块净化", timeout=10
+request if ${url} ~= /^https:\/\/ngabbs\.com\/nuke\.php\?__lib=app_inter&__act=(?:banner_list|recmd_topic)$/i then script("https://raw.githubusercontent.com/githunan/loon-plugins/main/plugins/nga/home-banner.js") with tag="NGA 首页模块净化", timeout=10
 
 [Mitm]
 hostname = ngabbs.com
