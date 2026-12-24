@@ -1,10 +1,10 @@
 $done({
   response: {
-    status: 404,
+    status: 204,
     headers: {
       "Content-Type": "application/json; charset=UTF-8",
       "Cache-Control": "no-store"
     },
-    body: "{\"code\":-1,\"msg\":\"module disabled\"}"
+    body: ""
   }
 });
